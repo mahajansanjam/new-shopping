@@ -1,0 +1,244 @@
+@extends('layouts.app')
+
+@section('title', 'Edit Customer | Mahajan Karyana Store')
+
+@section('topbar')
+<header class="app-topbar">
+    <div class="d-flex align-items-center gap-3">
+        <button type="button" class="btn btn-light d-lg-none p-2 border" id="sidebarToggle" title="Toggle Navigation">
+            <i class="fa-solid fa-bars fs-4"></i>
+        </button>
+        <div class="topbar-search">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="text" placeholder="Search customer khata, phone...">
+        </div>
+    </div>
+
+    <div class="d-flex align-items-center gap-3">
+        <a href="{{ route('customers.index') }}" class="btn btn-outline-secondary btn-sm rounded-pill px-3 fw-bold">
+            <i class="fa-solid fa-arrow-left me-1"></i> Customer Directory
+        </a>
+        @include('partials.topbar-user-menu')
+    </div>
+</header>
+@endsection
+
+@section('content')
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+    <div>
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb mb-1 small">
+                <li class="breadcrumb-item"><a href="{{ route('dashboard') }}" class="text-decoration-none text-muted">Dashboard</a></li>
+                <li class="breadcrumb-item"><a href="{{ route('customers.index') }}" class="text-decoration-none text-muted">Customers</a></li>
+                <li class="breadcrumb-item active text-success fw-bold">Edit Customer</li>
+            </ol>
+        </nav>
+        <h2 class="fw-bold text-dark mb-1">Edit Customer: {{ $customer->name }} ✏️</h2>
+        <p class="text-muted small mb-0">Code: <strong class="text-success">{{ $customer->customer_code ?? 'CUST-' . $customer->id }}</strong></p>
+    </div>
+    <div>
+        <a href="{{ route('customers.index') }}" class="btn btn-outline-secondary rounded-pill px-3 fw-semibold">
+            <i class="fa-solid fa-xmark me-1"></i> Cancel
+        </a>
+    </div>
+</div>
+
+<form id="editCustomerForm">
+    <div class="row">
+        <div class="col-lg-8">
+            <div class="form-section-card">
+                <div class="section-header-title">
+                    <div class="section-icon-badge bg-success-subtle text-success"><i class="fa-solid fa-id-card"></i></div>
+                    <div><span>Personal &amp; Contact Information</span></div>
+                </div>
+                <hr class="my-3 text-muted opacity-25">
+
+                <div class="row g-3">
+                    <div class="col-md-7">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label for="name" class="form-label-custom mb-0">Customer Full Name <span class="required-star">*</span></label>
+                            <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-2 py-0 fw-bold btn-launch-aadhaar-modal btn-launch-aadhaar-pill">
+                                <i class="fa-solid fa-camera me-1"></i> Scan Aadhaar
+                            </button>
+                        </div>
+                        <input type="text" class="form-control" id="name" name="name" value="{{ $customer->name }}" required>
+                    </div>
+
+                    <div class="col-md-5">
+                        <label for="phone" class="form-label-custom">Primary Mobile Number</label>
+                        <input type="tel" class="form-control" id="phone" name="phone" value="{{ $customer->phone }}" required>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="alternate_phone" class="form-label-custom">Alternate / WhatsApp Number</label>
+                        <input type="tel" class="form-control" id="alternate_phone" name="alternate_phone" value="{{ $customer->alternate_phone }}">
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="email" class="form-label-custom">Email Address</label>
+                        <input type="email" class="form-control" id="email" name="email" value="{{ $customer->email }}">
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-section-card">
+                <div class="section-header-title">
+                    <div class="section-icon-badge bg-primary-subtle text-primary"><i class="fa-solid fa-location-dot"></i></div>
+                    <div><span>Delivery Address &amp; Location</span></div>
+                </div>
+                <hr class="my-3 text-muted opacity-25">
+
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label for="address" class="form-label-custom">House / Street / Mohalla</label>
+                        <textarea class="form-control" id="address" name="address" rows="2">{{ $customer->address }}</textarea>
+                    </div>
+
+                    <div class="col-md-5">
+                        <label for="landmark" class="form-label-custom">Landmark</label>
+                        <input type="text" class="form-control" id="landmark" name="landmark" value="{{ $customer->landmark }}">
+                    </div>
+
+                    <div class="col-md-4">
+                        <label for="city" class="form-label-custom">City / Town</label>
+                        <input type="text" class="form-control" id="city" name="city" value="{{ $customer->city ?: 'Local' }}">
+                    </div>
+
+                    <div class="col-md-3">
+                        <label for="pincode" class="form-label-custom">Pincode</label>
+                        <input type="text" class="form-control" id="pincode" name="pincode" value="{{ $customer->pincode }}">
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-section-card">
+                <div class="section-header-title">
+                    <div class="section-icon-badge bg-warning-subtle text-warning"><i class="fa-solid fa-basket-shopping"></i></div>
+                    <div><span>Ration &amp; Delivery Preferences</span></div>
+                </div>
+                <hr class="my-3 text-muted opacity-25">
+
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label for="ration_preferences" class="form-label-custom">Preferred Grocery / Ration Items</label>
+                        <textarea class="form-control" id="ration_preferences" name="ration_preferences" rows="2">{{ $customer->ration_preferences }}</textarea>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="delivery_day" class="form-label-custom">Preferred Delivery Day</label>
+                        <input type="text" class="form-control" id="delivery_day" name="delivery_day" value="{{ $customer->delivery_day ?: 'Anytime' }}">
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="notes" class="form-label-custom">Instructions / Notes</label>
+                        <input type="text" class="form-control" id="notes" name="notes" value="{{ $customer->notes }}">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="form-section-card border-top border-4 border-success">
+                <div class="section-header-title">
+                    <div class="section-icon-badge bg-success text-white"><i class="fa-solid fa-book-bookmark"></i></div>
+                    <div><span>Khata Settings</span></div>
+                </div>
+                <hr class="my-3 text-muted opacity-25">
+
+                <div class="mb-3">
+                    <label for="khata_type" class="form-label-custom">Khata Type</label>
+                    <select class="form-select fw-semibold" id="khata_type" name="khata_type">
+                        <option value="Regular Monthly" {{ $customer->khata_type === 'Regular Monthly' ? 'selected' : '' }}>📒 Regular Monthly Khata</option>
+                        <option value="Daily Cash Buyer" {{ $customer->khata_type === 'Daily Cash Buyer' ? 'selected' : '' }}>💵 Daily Cash Buyer</option>
+                        <option value="Commercial / Wholesale" {{ $customer->khata_type === 'Commercial / Wholesale' ? 'selected' : '' }}>🏢 Commercial / Wholesale</option>
+                        <option value="VIP Preferred" {{ $customer->khata_type === 'VIP Preferred' ? 'selected' : '' }}>⭐ VIP Preferred</option>
+                    </select>
+                </div>
+
+                <div class="mb-3">
+                    <label for="credit_limit" class="form-label-custom">Credit Limit (₹)</label>
+                    <div class="input-group">
+                        <span class="input-group-text">₹</span>
+                        <input type="number" step="100" class="form-control fw-bold" id="credit_limit" name="credit_limit" value="{{ $customer->credit_limit }}">
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label for="current_balance" class="form-label-custom">Current Pending Udhar (₹)</label>
+                    <div class="input-group">
+                        <span class="input-group-text">₹</span>
+                        <input type="number" step="0.5" class="form-control fw-bold text-danger" id="current_balance" name="current_balance" value="{{ $customer->current_balance }}">
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label for="status" class="form-label-custom">Account Status</label>
+                    <select class="form-select" id="status" name="status">
+                        <option value="Active" {{ $customer->status === 'Active' ? 'selected' : '' }}>Active</option>
+                        <option value="Inactive" {{ $customer->status === 'Inactive' ? 'selected' : '' }}>Suspended</option>
+                    </select>
+                </div>
+
+                <button type="submit" class="btn btn-submit-main btn-gradient-submit py-3 w-100" id="btnUpdateCustomer">
+                    <span id="btnUpdateText"><i class="fa-solid fa-circle-check me-1"></i> Update Customer Profile</span>
+                    <span id="btnUpdateSpinner" class="spinner-border spinner-border-sm d-none" role="status"></span>
+                </button>
+            </div>
+        </div>
+    </div>
+</form>
+
+@include('partials.aadhaar-scanner-modal')
+@endsection
+
+@push('scripts')
+<script>
+    const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+
+    document.getElementById('editCustomerForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+
+        const btn = document.getElementById('btnUpdateCustomer');
+        const text = document.getElementById('btnUpdateText');
+        const spinner = document.getElementById('btnUpdateSpinner');
+
+        btn.disabled = true;
+        spinner.classList.remove('d-none');
+        text.innerText = ' Updating...';
+
+        const formData = new FormData(this);
+
+        fetch('{{ route('customers.update', $customer) }}', {
+            method: 'POST',
+            headers: { 'X-CSRF-TOKEN': csrfToken },
+            body: formData
+        })
+        .then(res => res.json())
+        .then(data => {
+            btn.disabled = false;
+            spinner.classList.add('d-none');
+            text.innerHTML = '<i class="fa-solid fa-circle-check me-1"></i> Update Customer Profile';
+
+            if (data.status === 'success') {
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Customer Updated! 🎉',
+                    text: data.message,
+                    timer: 1500,
+                    showConfirmButton: false
+                }).then(() => {
+                    window.location.href = '{{ route('customers.index') }}';
+                });
+            } else {
+                Swal.fire({ icon: 'error', title: 'Update Error', text: data.message, confirmButtonColor: '#dc2626' });
+            }
+        })
+        .catch(() => {
+            btn.disabled = false;
+            spinner.classList.add('d-none');
+            text.innerHTML = '<i class="fa-solid fa-circle-check me-1"></i> Update Customer Profile';
+            Swal.fire({ icon: 'error', title: 'Server Error', text: 'Could not connect to update customer.', confirmButtonColor: '#dc2626' });
+        });
+    });
+</script>
+@endpush
