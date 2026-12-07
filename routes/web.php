@@ -5,6 +5,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CaptchaController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DirectChatController;
 use App\Http\Controllers\HelpChatController;
 use App\Http\Controllers\MailSettingsController;
 use App\Http\Controllers\StaffController;
@@ -28,6 +29,13 @@ Route::post('/verify-otp', [AuthController::class, 'verifyOtp'])->name('otp.veri
 Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
 Route::post('/register/send-otp', [AuthController::class, 'registerSendOtp'])->name('register.send-otp');
 Route::post('/register/verify-otp', [AuthController::class, 'registerVerifyOtp'])->name('register.verify-otp');
+
+Route::get('/auth/{provider}/redirect', [AuthController::class, 'socialRedirect'])
+    ->whereIn('provider', ['google', 'facebook'])
+    ->name('oauth.redirect');
+Route::get('/auth/{provider}/callback', [AuthController::class, 'socialCallback'])
+    ->whereIn('provider', ['google', 'facebook'])
+    ->name('oauth.callback');
 
 Route::match(['get', 'post'], '/logout', [AuthController::class, 'logout'])->name('logout');
 
@@ -71,4 +79,15 @@ Route::middleware('auth')->group(function () {
     Route::get('/chat/history', [HelpChatController::class, 'history'])->name('chat.history');
     Route::match(['get', 'post'], '/chat/clear', [HelpChatController::class, 'clear'])->name('chat.clear');
     Route::post('/chat/send', [HelpChatController::class, 'send'])->name('chat.send');
+
+    // WhatsApp-style 1-to-1 Direct Chat
+    Route::get('/messages', [DirectChatController::class, 'index'])->name('messages.index');
+    Route::get('/messages/contacts', [DirectChatController::class, 'contacts'])->name('messages.contacts');
+    Route::get('/messages/thread/{user}', [DirectChatController::class, 'thread'])->name('messages.thread');
+    Route::post('/messages/send/{user}', [DirectChatController::class, 'send'])->name('messages.send');
+    Route::post('/messages/typing/{user}', [DirectChatController::class, 'typing'])->name('messages.typing');
+    Route::delete('/messages/item/{message}', [DirectChatController::class, 'deleteMessage'])->name('messages.delete');
+    Route::post('/messages/clear/{user}', [DirectChatController::class, 'clearConversation'])->name('messages.clear');
+    Route::get('/messages/attachment/{message}', [DirectChatController::class, 'attachment'])->name('messages.attachment');
+    Route::post('/messages/create-user', [DirectChatController::class, 'createUser'])->name('messages.create-user');
 });

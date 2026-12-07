@@ -6,6 +6,9 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+use Throwable;
 
 class AuthController extends Controller
 {
@@ -299,6 +302,189 @@ class AuthController extends Controller
         $request->session()->regenerateToken();
 
         return redirect()->route('login');
+    }
+
+    /**
+     * Redirect the user to the Google or Facebook OAuth consent screen.
+     */
+    public function socialRedirect(Request $request, string $provider)
+    {
+        $originRoute = $request->query('origin') === 'register' ? 'register' : 'login';
+        $meta = $this->oauthProviderConfig($provider);
+        [$clientId, $clientSecret] = $this->oauthCredentials($provider);
+
+        if (empty($clientId) || empty($clientSecret)) {
+            $envPrefix = strtoupper($provider);
+            return redirect()->route($originRoute)->with([
+                'error' => "{$meta['label']} OAuth is not configured yet. Please add {$envPrefix}_CLIENT_ID and {$envPrefix}_CLIENT_SECRET in your .env file.",
+                'oauth_error' => true,
+            ]);
+        }
+
+        $state = Str::random(40);
+        $request->session()->put([
+            'oauth_state' => $state,
+            'oauth_provider' => $provider,
+            'oauth_origin' => $originRoute,
+        ]);
+
+        $params = array_merge([
+            'client_id' => $clientId,
+            'redirect_uri' => $this->resolveOauthRedirectUri($provider),
+            'response_type' => 'code',
+            'scope' => $meta['scope'],
+            'state' => $state,
+        ], $meta['extra_params']);
+
+        return redirect()->away($meta['auth_url'] . '?' . http_build_query($params));
+    }
+
+    /**
+     * Handle the OAuth callback from Google or Facebook and log the user in.
+     */
+    public function socialCallback(Request $request, string $provider)
+    {
+        $originRoute = $request->session()->pull('oauth_origin', 'login');
+        $expectedState = (string) $request->session()->pull('oauth_state', '');
+        $expectedProvider = (string) $request->session()->pull('oauth_provider', '');
+        $meta = $this->oauthProviderConfig($provider);
+
+        if ($request->filled('error')) {
+            return redirect()->route($originRoute)->with([
+                'error' => "{$meta['label']} sign-in was cancelled or denied.",
+                'oauth_error' => true,
+            ]);
+        }
+
+        $state = (string) $request->query('state', '');
+        $code = (string) $request->query('code', '');
+
+        if (
+            empty($expectedState)
+            || $expectedProvider !== $provider
+            || !hash_equals($expectedState, $state)
+            || empty($code)
+        ) {
+            return redirect()->route($originRoute)->with([
+                'error' => "Invalid {$meta['label']} authentication session. Please try again.",
+                'oauth_error' => true,
+            ]);
+        }
+
+        [$clientId, $clientSecret] = $this->oauthCredentials($provider);
+        if (empty($clientId) || empty($clientSecret)) {
+            return redirect()->route($originRoute)->with([
+                'error' => "{$meta['label']} OAuth credentials are missing in .env.",
+                'oauth_error' => true,
+            ]);
+        }
+
+        try {
+            $tokenResponse = Http::asForm()->timeout(15)->post($meta['token_url'], [
+                'client_id' => $clientId,
+                'client_secret' => $clientSecret,
+                'redirect_uri' => $this->resolveOauthRedirectUri($provider),
+                'code' => $code,
+                'grant_type' => 'authorization_code',
+            ]);
+
+            $accessToken = $tokenResponse->json('access_token');
+            if (!$tokenResponse->successful() || empty($accessToken)) {
+                return redirect()->route($originRoute)->with([
+                    'error' => "Could not complete {$meta['label']} sign-in. Please verify your OAuth redirect URI and credentials.",
+                    'oauth_error' => true,
+                ]);
+            }
+
+            $profileResponse = Http::withToken($accessToken)
+                ->timeout(15)
+                ->get($meta['user_url'], $meta['user_query'] ?? []);
+
+            $profile = $profileResponse->json();
+            if (!$profileResponse->successful() || !is_array($profile)) {
+                return redirect()->route($originRoute)->with([
+                    'error' => "Failed to fetch your {$meta['label']} account details.",
+                    'oauth_error' => true,
+                ]);
+            }
+        } catch (Throwable $e) {
+            return redirect()->route($originRoute)->with([
+                'error' => "Unable to connect to {$meta['label']} authentication server. Please try again.",
+                'oauth_error' => true,
+            ]);
+        }
+
+        $email = trim((string) ($profile['email'] ?? ''));
+        $name = trim((string) ($profile['name'] ?? ''));
+
+        if ($email === '') {
+            return redirect()->route($originRoute)->with([
+                'error' => "Your {$meta['label']} account did not return an email address. Please allow email access or use Mobile OTP.",
+                'oauth_error' => true,
+            ]);
+        }
+
+        $user = User::where('email', $email)->first();
+        if (!$user) {
+            $user = User::create([
+                'name' => Str::limit($name !== '' ? $name : Str::before($email, '@'), 100, ''),
+                'email' => Str::limit($email, 100, ''),
+                'phone' => null,
+                'password' => Hash::make(Str::random(32)),
+                'role' => 'staff',
+                'provider' => $provider,
+            ]);
+        }
+
+        Auth::login($user);
+        $request->session()->regenerate();
+
+        return redirect()->route('dashboard');
+    }
+
+    private function oauthProviderConfig(string $provider): array
+    {
+        return match ($provider) {
+            'google' => [
+                'label' => 'Google',
+                'auth_url' => 'https://accounts.google.com/o/oauth2/v2/auth',
+                'token_url' => 'https://oauth2.googleapis.com/token',
+                'user_url' => 'https://www.googleapis.com/oauth2/v3/userinfo',
+                'user_query' => [],
+                'scope' => 'openid email profile',
+                'extra_params' => ['prompt' => 'select_account'],
+            ],
+            'facebook' => [
+                'label' => 'Facebook',
+                'auth_url' => 'https://www.facebook.com/v19.0/dialog/oauth',
+                'token_url' => 'https://graph.facebook.com/v19.0/oauth/access_token',
+                'user_url' => 'https://graph.facebook.com/me',
+                'user_query' => ['fields' => 'id,name,email'],
+                'scope' => 'email,public_profile',
+                'extra_params' => [],
+            ],
+            default => abort(404),
+        };
+    }
+
+    private function oauthCredentials(string $provider): array
+    {
+        return [
+            trim((string) config("services.{$provider}.client_id", '')),
+            trim((string) config("services.{$provider}.client_secret", '')),
+        ];
+    }
+
+    private function resolveOauthRedirectUri(string $provider): string
+    {
+        $configured = trim((string) config("services.{$provider}.redirect", ''));
+        if ($configured !== '') {
+            return Str::startsWith($configured, ['http://', 'https://'])
+                ? $configured
+                : url($configured);
+        }
+
+        return route('oauth.callback', ['provider' => $provider]);
     }
 
     private function findUserByEmailOrPhone(string $input): ?User

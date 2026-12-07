@@ -13,6 +13,7 @@
             <div class="fw-bold text-dark">{{ $userName }}</div>
             <small class="text-muted">{{ $userEmail }}</small>
         </li>
+        <li><a class="dropdown-item py-2" href="{{ route('messages.index') }}"><i class="fa-brands fa-whatsapp me-2 text-success"></i> 1-to-1 WhatsApp Chat</a></li>
         <li><a class="dropdown-item py-2" href="{{ route('staff.index') }}"><i class="fa-solid fa-user-group me-2 text-primary"></i> Staff Management</a></li>
         <li><a class="dropdown-item py-2" href="{{ route('customers.index') }}"><i class="fa-solid fa-users me-2 text-success"></i> Customer Khata</a></li>
         <li><a class="dropdown-item py-2" href="{{ route('mail.test') }}"><i class="fa-solid fa-envelope me-2 text-info"></i> Mailtrap Setup</a></li>

@@ -1,6 +1,12 @@
 @php
     $userName = Auth::user()->name ?? 'Store Owner';
     $userRole = ucfirst(Auth::user()->role ?? 'Admin');
+    $unreadDirectCount = Auth::check()
+        ? \App\Models\DirectMessage::where('receiver_id', Auth::id())
+            ->where('deleted_by_receiver', false)
+            ->whereNull('read_at')
+            ->count()
+        : 0;
 @endphp
 
 <aside class="app-sidebar" id="appSidebar">
@@ -55,6 +61,15 @@
             </a>
 
             <div class="sidebar-heading mt-2">Team &amp; Shop Management</div>
+            <a href="{{ route('messages.index') }}" class="nav-link-custom {{ request()->routeIs('messages.*') ? 'active' : '' }}">
+                <i class="fa-brands fa-whatsapp text-success"></i>
+                <span>1-to-1 WhatsApp Chat</span>
+                @if($unreadDirectCount > 0)
+                    <span class="badge bg-success text-white rounded-pill ms-auto small" id="sidebarChatUnreadBadge">{{ $unreadDirectCount }}</span>
+                @else
+                    <span class="badge bg-success text-white rounded-pill ms-auto small d-none" id="sidebarChatUnreadBadge">0</span>
+                @endif
+            </a>
             <a href="{{ route('staff.index') }}" class="nav-link-custom {{ request()->routeIs('staff.index', 'staff.edit') ? 'active' : '' }}">
                 <i class="fa-solid fa-user-group text-secondary"></i>
                 <span>Staff &amp; Delivery Boys</span>
@@ -92,4 +107,6 @@
     </div>
 </aside>
 
-@include('partials.help-chat-widget')
+@unless(request()->routeIs('messages.*'))
+    @include('partials.help-chat-widget')
+@endunless

@@ -31,5 +31,19 @@ class User extends Authenticatable
     protected $casts = [
         'otp_expiry' => 'datetime',
         'created_at' => 'datetime',
+        'last_seen_at' => 'datetime',
+        'typing_at' => 'datetime',
     ];
+
+    public function isOnline(): bool
+    {
+        return $this->last_seen_at !== null && $this->last_seen_at->greaterThanOrEqualTo(now()->subSeconds(35));
+    }
+
+    public function isTypingTo(int $userId): bool
+    {
+        return (int) $this->typing_to_user_id === $userId
+            && $this->typing_at !== null
+            && $this->typing_at->greaterThanOrEqualTo(now()->subSeconds(5));
+    }
 }

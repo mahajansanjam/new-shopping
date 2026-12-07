@@ -45,7 +45,9 @@ class CaptchaController extends Controller
             ob_start();
             imagepng($image);
             $pngData = ob_get_clean();
-            imagedestroy($image);
+            if (PHP_VERSION_ID < 80000) {
+                imagedestroy($image);
+            }
 
             return response($pngData, 200, [
                 'Content-Type' => 'image/png',
@@ -55,6 +57,54 @@ class CaptchaController extends Controller
             ]);
         }
 
-        return response($captchaCode, 200, ['Content-Type' => 'text/plain']);
+        return response($this->buildSvgCaptcha($captchaCode, $width, $height), 200, [
+            'Content-Type' => 'image/svg+xml',
+            'Cache-Control' => 'no-cache, no-store, must-revalidate',
+            'Pragma' => 'no-cache',
+            'Expires' => '0',
+        ]);
+    }
+
+    /**
+     * Render a captcha as SVG when the PHP GD extension is not enabled.
+     */
+    private function buildSvgCaptcha(string $code, int $width, int $height): string
+    {
+        $lines = '';
+        for ($i = 0; $i < 4; $i++) {
+            $x1 = random_int(0, $width);
+            $y1 = random_int(0, $height);
+            $x2 = random_int(0, $width);
+            $y2 = random_int(0, $height);
+            $color = sprintf('rgb(%d,%d,%d)', random_int(180, 220), random_int(190, 230), random_int(200, 240));
+            $lines .= "<line x1=\"{$x1}\" y1=\"{$y1}\" x2=\"{$x2}\" y2=\"{$y2}\" stroke=\"{$color}\" stroke-width=\"1.2\"/>";
+        }
+
+        $dots = '';
+        for ($i = 0; $i < 35; $i++) {
+            $cx = random_int(2, $width - 2);
+            $cy = random_int(2, $height - 2);
+            $color = sprintf('rgb(%d,%d,%d)', random_int(150, 200), random_int(160, 210), random_int(180, 220));
+            $dots .= "<circle cx=\"{$cx}\" cy=\"{$cy}\" r=\"1\" fill=\"{$color}\"/>";
+        }
+
+        $chars = '';
+        $x = 18;
+        $length = strlen($code);
+        for ($i = 0; $i < $length; $i++) {
+            $char = htmlspecialchars($code[$i], ENT_QUOTES, 'UTF-8');
+            $y = random_int(24, 31);
+            $angle = random_int(-12, 12);
+            $color = sprintf('rgb(%d,%d,%d)', random_int(20, 70), random_int(40, 100), random_int(120, 200));
+            $chars .= "<text x=\"{$x}\" y=\"{$y}\" fill=\"{$color}\" font-family=\"monospace\" font-size=\"21\" font-weight=\"700\" transform=\"rotate({$angle} {$x} {$y})\">{$char}</text>";
+            $x += 22;
+        }
+
+        return "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{$width}\" height=\"{$height}\" viewBox=\"0 0 {$width} {$height}\">"
+            . "<rect width=\"100%\" height=\"100%\" fill=\"rgb(244,247,251)\"/>"
+            . $lines
+            . $dots
+            . $chars
+            . '</svg>';
     }
 }

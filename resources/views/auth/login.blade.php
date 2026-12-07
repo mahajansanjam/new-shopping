@@ -106,6 +106,11 @@
                 </div>
             @endif
 
+            @include('partials.social-auth-buttons', [
+                'origin' => 'login',
+                'dividerText' => 'or sign in with mobile & password',
+            ])
+
             <div class="nav-tabs-login">
                 <button type="button" class="nav-link-login active" id="tabOtpBtn" onclick="switchLoginMode('otp')">
                     <i class="fa-solid fa-mobile-screen-button me-1"></i> Mobile OTP Login
@@ -298,7 +303,7 @@
     });
     @endif
 
-    @if(session('error'))
+    @if(session('error') && !session('oauth_error'))
     document.addEventListener('DOMContentLoaded', function () {
         switchLoginMode('pass');
     });
